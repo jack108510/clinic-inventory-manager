@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🏥 Clinic Inventory Manager</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/@zxing/library@latest"></script>
+    <style>
+        :root { --primary: #0ea5e9; --primary-dark: #0284c7; --success: #10b981; --warning: #f59e0b; --danger: #ef4444; --dark: #0f172a; --dark-surface: #1e293b; --dark-elevated: #334155; --text: #f8fafc; --text-muted: #94a3b8; --border: #475569; }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Inter', sans-serif; background: var(--dark); color: var(--text); min-height: 100vh; padding: 20px; }
+        .container { max-width: 1400px; margin: 0 auto; }
+        .header { background: linear-gradient(135deg, var(--dark-surface), var(--dark-elevated)); border-radius: 20px; padding: 30px; margin-bottom: 24px; border: 1px solid var(--border); }
+        .header-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 20px; }
+        .logo { display: flex; align-items: center; gap: 12px; }
+        .logo i { font-size: 2.5rem; color: var(--primary); }
+        .logo h1 { font-size: 1.8rem; font-weight: 700; background: linear-gradient(135deg, var(--primary), #38bdf8); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .header-stats { display: flex; gap: 20px; flex-wrap: wrap; }
+        .stat-card { background: var(--dark-elevated); padding: 16px 24px; border-radius: 12px; text-align: center; min-width: 120px; border: 1px solid var(--border); }
+        .stat-card.warning { border-color: var(--warning); }
+        .stat-card.danger { border-color: var(--danger); }
+        .stat-value { font-size: 1.8rem; font-weight: 700; }
+        .stat-label { font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+        .alerts-banner { background: linear-gradient(135deg, rgba(239,68,68,0.2), rgba(245,158,11,0.2)); border: 1px solid var(--danger); border-radius: 12px; padding: 16px 24px; margin-bottom: 24px; display: none; }
+        .alerts-banner.active { display: block; }
+        .alerts-banner h3 { color: var(--danger); font-size: 1rem; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+        .alert-items { display: flex; flex-wrap: wrap; gap: 8px; }
+        .alert-tag { background: var(--danger); color: white; padding: 4px 12px; border-radius: 20px; font-size: 0.85rem; }
+        .alert-tag.expiring { background: var(--warning); color: var(--dark); }
+        .controls { display: flex; gap: 12px; margin-bottom: 24px; flex-wrap: wrap; }
+        .search-box { flex: 1; min-width: 250px; position: relative; }
+        .search-box input { width: 100%; padding: 14px 20px 14px 48px; border-radius: 12px; border: 2px solid var(--border); background: var(--dark-surface); color: var(--text); font-size: 1rem; }
+        .search-box i { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--text-muted); }
+        .filter-select { padding: 14px 20px; border-radius: 12px; border: 2px solid var(--border); background: var(--dark-surface); color: var(--text); font-size: 1rem; cursor: pointer; }
+        .btn { padding: 14px 24px; border-radius: 12px; border: none; cursor: pointer; font-size: 1rem; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; transition: all 0.2s; }
+        .btn-primary { background: linear-gradient(135deg, var(--primary), var(--primary-dark)); color: white; }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(14,165,233,0.4); }
+        .btn-success { background: var(--success); color: white; }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-secondary { background: var(--dark-elevated); color: var(--text); border: 2px solid var(--border); }
+        .scanner-section { background: var(--dark-surface); border-radius: 16px; padding: 24px; margin-bottom: 24px; border: 1px solid var(--border); display: none; }
+        .scanner-section.active { display: block; }
+        .scanner-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .scanner-header h2 { font-size: 1.3rem; display: flex; align-items: center; gap: 10px; }
+        .scanner-header h2 i { color: var(--primary); }
+        .scanner-input { display: flex; gap: 12px; margin-bottom: 16px; }
+        .scanner-input input { flex: 1; padding: 16px; border-radius: 12px; border: 2px solid var(--primary); background: var(--dark); color: var(--text); font-size: 1.1rem; }
+        #cameraPreview { width: 100%; max-height: 300px; border-radius: 12px; display: none; }
+        .inventory-section { background: var(--dark-surface); border-radius: 16px; border: 1px solid var(--border); overflow: hidden; }
+        .table-header { padding: 20px 24px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+        .table-header h2 { font-size: 1.3rem; display: flex; align-items: center; gap: 10px; }
+        .table-actions { display: flex; gap: 8px; }
+        .inventory-table { width: 100%; border-collapse: collapse; }
+        .inventory-table th { background: var(--dark-elevated); padding: 16px; text-align: left; font-weight: 600; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); border-bottom: 1px solid var(--border); }
+        .inventory-table td { padding: 16px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+        .inventory-table tr:hover { background: rgba(14,165,233,0.1); }
+        .inventory-table tr.low-stock { background: rgba(239,68,68,0.15); }
+        .inventory-table tr.expiring { background: rgba(245,158,11,0.15); }
+        .category-badge { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 600; }
+        .category-medication { background: rgba(239,68,68,0.2); color: #fca5a5; }
+        .category-supplies { background: rgba(14,165,233,0.2); color: #7dd3fc; }
+        .category-equipment { background: rgba(16,185,129,0.2); color: #6ee7b7; }
+        .status-badge { padding: 4px 10px; border-radius: 12px; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; }
+        .status-ok { background: rgba(16,185,129,0.2); color: var(--success); }
+        .status-low { background: rgba(239,68,68,0.2); color: var(--danger); }
+        .status-expiring { background: rgba(245,158,11,0.2); color: var(--warning); }
+        .status-expired { background: var(--danger); color: white; }
+        .location-badge { background: var(--dark-elevated); padding: 4px 10px; border-radius: 8px; font-size: 0.85rem; color: var(--text-muted); }
+        .action-btns { display: flex; gap: 6px; }
+        .action-btn { width: 36px; height: 36px; border-radius: 8px; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
+        .action-btn.edit { background: var(--primary); color: white; }
+        .action-btn.delete { background: var(--danger); color: white; }
+        .action-btn:hover { transform: scale(1.1); }
+        .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.8); display: none; align-items: center; justify-content: center; z-index: 1000; padding: 20px; }
+        .modal-overlay.active { display: flex; }
+        .modal { background: var(--dark-surface); border-radius: 20px; width: 100%; max-width: 600px; max-height: 90vh; overflow-y: auto; border: 1px solid var(--border); }
+        .modal-header { padding: 24px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+        .modal-header h2 { font-size: 1.4rem; }
+        .modal-close { width: 40px; height: 40px; border-radius: 50%; border: none; background: var(--dark-elevated); color: var(--text); cursor: pointer; font-size: 1.2rem; }
+        .modal-body { padding: 24px; }
+        .form-group { margin-bottom: 20px; }
+        .form-group label { display: block; margin-bottom: 8px; font-weight: 600; color: var(--text-muted); font-size: 0.9rem; }
+        .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 14px; border-radius: 10px; border: 2px solid var(--border); background: var(--dark); color: var(--text); font-size: 1rem; font-family: inherit; }
+        .form-group input:focus, .form-group select:focus, .form-group textarea:focus { outline: none; border-color: var(--primary); }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .modal-footer { padding: 20px 24px; border-top: 1px solid var(--border); display: flex; gap: 12px; justify-content: flex-end; }
+        .empty-state { text-align: center; padding: 60px 20px; color: var(--text-muted); }
+        .empty-state i { font-size: 4rem; margin-bottom: 20px; opacity: 0.3; }
+        .toast-container { position: fixed; bottom: 24px; right: 24px; z-index: 2000; }
+        .toast { background: var(--dark-elevated); padding: 16px 24px; border-radius: 12px; margin-top: 12px; display: flex; align-items: center; gap: 12px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); animation: slideIn 0.3s ease; border: 1px solid var(--border); }
+        .toast.success { border-color: var(--success); }
+        .toast.error { border-color: var(--danger); }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        .audit-log { margin-top: 24px; background: var(--dark-surface); border-radius: 16px; border: 1px solid var(--border); overflow: hidden; }
+        .audit-header { padding: 20px 24px; border-bottom: 1px solid var(--border); }
+        .audit-list { max-height: 300px; overflow-y: auto; }
+        .audit-item { padding: 12px 24px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 12px; font-size: 0.9rem; }
+        .audit-item:last-child { border-bottom: none; }
+        .audit-action { font-weight: 600; }
+        .audit-action.add { color: var(--success); }
+        .audit-action.edit { color: var(--primary); }
+        .audit-action.delete { color: var(--danger); }
+        .audit-time { color: var(--text-muted); margin-left: auto; }
+        @media (max-width: 768px) { .header-top { flex-direction: column; align-items: flex-start; } .header-stats { width: 100%; justify-content: space-between; } .controls { flex-direction: column; } .form-row { grid-template-columns: 1fr; } .inventory-table { display: block; overflow-x: auto; } }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: var(--dark); }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="header-top">
+                <div class="logo"><i class="fas fa-hospital"></i><h1>Clinic Inventory Manager</h1></div>
+                <div class="header-stats">
+                    <div class="stat-card"><div class="stat-value" id="totalItems">0</div><div class="stat-label">Total Items</div></div>
+                    <div class="stat-card warning"><div class="stat-value" id="lowStockCount">0</div><div class="stat-label">Low Stock</div></div>
+                    <div class="stat-card danger"><div class="stat-value" id="expiringCount">0</div><div class="stat-label">Expiring Soon</div></div>
+                </div>
+            </div>
+        </div>
+        <div class="alerts-banner" id="alertsBanner">
+            <h3><i class="fas fa-exclamation-triangle"></i> Action Required</h3>
+            <div class="alert-items" id="alertItems"></div>
+        </div>
+        <div class="controls">
+            <div class="search-box"><i class="fas fa-search"></i><input type="text" id="searchInput" placeholder="Search items..."></div>
+            <select class="filter-select" id="categoryFilter"><option value="">All Categories</option><option value="medication">💊 Medications</option><option value="supplies">🩹 Supplies</option><option value="equipment">🔧 Equipment</option></select>
+            <select class="filter-select" id="statusFilter"><option value="">All Status</option><option value="ok">In Stock</option><option value="low">Low Stock</option><option value="expiring">Expiring Soon</option><option value="expired">Expired</option></select>
+            <button class="btn btn-primary" onclick="openScanner()"><i class="fas fa-barcode"></i> Scan</button>
+            <button class="btn btn-success" onclick="openModal()"><i class="fas fa-plus"></i> Add Item</button>
+            <button class="btn btn-secondary" onclick="exportCSV()"><i class="fas fa-download"></i> Export</button>
+        </div>
+        <div class="scanner-section" id="scannerSection">
+            <div class="scanner-header"><h2><i class="fas fa-qrcode"></i> Barcode Scanner</h2><button class="btn btn-secondary" onclick="closeScanner()">Close</button></div>
+            <div class="scanner-input"><input type="text" id="barcodeInput" placeholder="Scan or enter barcode..." onkeyup="handleBarcode(event)"><button class="btn btn-primary" onclick="toggleCamera()"><i class="fas fa-camera"></i> Camera</button></div>
+            <video id="cameraPreview"></video>
+        </div>
+        <div class="inventory-section">
+            <div class="table-header"><h2><i class="fas fa-boxes-stacked"></i> Inventory</h2><div class="table-actions"><button class="btn btn-secondary" onclick="showAuditLog()"><i class="fas fa-history"></i> Audit Log</button></div></div>
+            <table class="inventory-table"><thead><tr><th>Item</th><th>Category</th><th>Quantity</th><th>Location</th><th>Expiration</th><th>Status</th><th>Actions</th></tr></thead><tbody id="inventoryBody"></tbody></table>
+            <div class="empty-state" id="emptyState"><i class="fas fa-box-open"></i><p>No items in inventory. Add your first item!</p></div>
+        </div>
+        <div class="audit-log" id="auditLog" style="display: none;"><div class="audit-header"><h2><i class="fas fa-history"></i> Audit Log</h2></div><div class="audit-list" id="auditList"></div></div>
+    </div>
+    <div class="modal-overlay" id="itemModal">
+        <div class="modal">
+            <div class="modal-header"><h2 id="modalTitle">Add New Item</h2><button class="modal-close" onclick="closeModal()">&times;</button></div>
+            <div class="modal-body"><form id="itemForm"><input type="hidden" id="itemId"><div class="form-group"><label>Item Name *</label><input type="text" id="itemName" required placeholder="e.g., Aspirin 500mg"></div><div class="form-row"><div class="form-group"><label>Category *</label><select id="itemCategory" required><option value="">Select category</option><option value="medication">💊 Medication</option><option value="supplies">🩹 Supplies</option><option value="equipment">🔧 Equipment</option></select></div><div class="form-group"><label>Barcode</label><input type="text" id="itemBarcode" placeholder="Auto-generate if empty"></div></div><div class="form-row"><div class="form-group"><label>Quantity *</label><input type="number" id="itemQuantity" required min="0" placeholder="0"></div><div class="form-group"><label>Low Stock Threshold</label><input type="number" id="itemThreshold" value="10" min="0"></div></div><div class="form-row"><div class="form-group"><label>Location/Room *</label><input type="text" id="itemLocation" required placeholder="e.g., Storage A, Exam Room 1"></div><div class="form-group"><label>Expiration Date</label><input type="date" id="itemExpiration"></div></div><div class="form-group"><label>Notes</label><textarea id="itemNotes" rows="2" placeholder="Additional notes..."></textarea></div></form></div>
+            <div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveItem()"><i class="fas fa-save"></i> Save Item</button></div>
+        </div>
+    </div>
+    <div class="toast-container" id="toastContainer"></div>
+    <script>
+        const DB_KEY = 'clinic_inventory';
+        const AUDIT_KEY = 'clinic_inventory_audit';
+        let codeReader = null;
+
+        document.addEventListener('DOMContentLoaded', () => { loadInventory(); renderInventory(); updateStats(); setupEventListeners(); });
+
+        function setupEventListeners() {
+            document.getElementById('searchInput').addEventListener('input', renderInventory);
+            document.getElementById('categoryFilter').addEventListener('change', renderInventory);
+            document.getElementById('statusFilter').addEventListener('change', renderInventory);
+        }
+
+        function getInventory() { const data = localStorage.getItem(DB_KEY); return data ? JSON.parse(data) : getSampleData(); }
+        function saveInventory(inventory) { localStorage.setItem(DB_KEY, JSON.stringify(inventory)); }
+        function getAuditLog() { const data = localStorage.getItem(AUDIT_KEY); return data ? JSON.parse(data) : []; }
+
+        function addAuditEntry(action, itemName, details = '') {
+            const audit = getAuditLog();
+            audit.unshift({ action, itemName, details, user: 'Admin', timestamp: new Date().toISOString() });
+            localStorage.setItem(AUDIT_KEY, JSON.stringify(audit.slice(0, 100)));
+        }
+
+        function generateId() { return 'item_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9); }
+        function generateBarcode() { return Date.now().toString(); }
+
+        function loadInventory() { if (!localStorage.getItem(DB_KEY)) { saveInventory(getSampleData()); } }
+
+        function getSampleData() {
+            const today = new Date();
+            const nextMonth = new Date(today); nextMonth.setMonth(nextMonth.getMonth() + 1);
+            const lastMonth = new Date(today); lastMonth.setMonth(lastMonth.getMonth() - 1);
+            return [
+                { id: generateId(), name: 'Acetaminophen 500mg', category: 'medication', barcode: '1234567890123', quantity: 150, threshold: 50, location: 'Pharmacy', expiration: nextMonth.toISOString().split('T')[0], notes: 'Pain reliever', createdAt: new Date().toISOString() },
+                { id: generateId(), name: 'Latex Gloves (Box)', category: 'supplies', barcode: '1234567890124', quantity: 8, threshold: 20, location: 'Exam Room 1', expiration: '', notes: 'Medium size', createdAt: new Date().toISOString() },
+                { id: generateId(), name: 'Stethoscope', category: 'equipment', barcode: '1234567890125', quantity: 3, threshold: 2, location: 'Exam Room 2', expiration: '', notes: 'Digital stethoscope', createdAt: new Date().toISOString() },
+                { id: generateId(), name: 'Ibuprofen 200mg', category: 'medication', barcode: '1234567890126', quantity: 75, threshold: 30, location: 'Pharmacy', expiration: lastMonth.toISOString().split('T')[0], notes: 'Anti-inflammatory', createdAt: new Date().toISOString() },
+                { id: generateId(), name: 'Bandages (Pack)', category: 'supplies', barcode: '1234567890127', quantity: 45, threshold: 25, location: 'Storage A', expiration: '', notes: 'Various sizes', createdAt: new Date().toISOString() }
+            ];
+        }
+
+        function getItemStatus(item) {
+            const today = new Date(); today.setHours(0, 0, 0, 0);
+            if (item.expiration) {
+                const expDate = new Date(item.expiration); expDate.setHours(0, 0, 0, 0);
+                const daysUntilExp = Math.ceil((expDate - today) / (1000 * 60 * 60 * 24));
+                if (daysUntilExp < 0) return { status: 'expired', label: 'Expired', class: 'status-expired' };
+                if (daysUntilExp <= 30) return { status: 'expiring', label: 'Exp ' + daysUntilExp + 'd', class: 'status-expiring' };
+            }
+            if (item.quantity <= item.threshold) return { status: 'low', label: 'Low Stock', class: 'status-low' };
+            return { status: 'ok', label: 'In Stock', class: 'status-ok' };
+        }
+
+        function getCategoryIcon(cat) { return { medication: '💊', supplies: '🩹', equipment: '🔧' }[cat] || '📦'; }
+        function getCategoryLabel(cat) { return { medication: 'Medication', supplies: 'Supplies', equipment: 'Equipment' }[cat] || cat; }
+
+        function renderInventory() {
+            const inventory = getInventory();
+            const search = document.getElementById('searchInput').value.toLowerCase();
+            const categoryFilter = document.getElementById('categoryFilter').value;
+            const statusFilter = document.getElementById('statusFilter').value;
+
+            let filtered = inventory.filter(item => {
+                const matchesSearch = item.name.toLowerCase().includes(search) || item.barcode.includes(search) || item.location.toLowerCase().includes(search);
+                const matchesCategory = !categoryFilter || item.category === categoryFilter;
+                const status = getItemStatus(item);
+                const matchesStatus = !statusFilter || status.status === statusFilter;
+                return matchesSearch && matchesCategory && matchesStatus;
+            });
+
+            const tbody = document.getElementById('inventoryBody');
+            const emptyState = document.getElementById('emptyState');
+            if (filtered.length === 0) { tbody.innerHTML = ''; emptyState.style.display = 'block'; return; }
+            emptyState.style.display = 'none';
+            tbody.innerHTML = filtered.map(item => {
+                const status = getItemStatus(item);
+                const rowClass = status.status === 'low' ? 'low-stock' : status.status === 'expiring' || status.status === 'expired' ? 'expiring' : '';
+                return '<tr class="' + rowClass + '"><td><strong>' + item.name + '</strong>' + (item.barcode ? '<br><small style="color:var(--text-muted)">' + item.barcode + '</small>' : '') + '</td><td><span class="category-badge category-' + item.category + '">' + getCategoryIcon(item.category) + ' ' + getCategoryLabel(item.category) + '</span></td><td><strong>' + item.quantity + '</strong>' + (item.threshold ? '<br><small style="color:var(--text-muted)">Min: ' + item.threshold + '</small>' : '') + '</td><td><span class="location-badge">' + item.location + '</span></td><td>' + (item.expiration || '—') + '</td><td><span class="status-badge ' + status.class + '">' + status.label + '</span></td><td><div class="action-btns"><button class="action-btn edit" onclick="editItem(\'' + item.id + '\')" title="Edit"><i class="fas fa-pen"></i></button><button class="action-btn delete" onclick="deleteItem(\'' + item.id + '\')" title="Delete"><i class="fas fa-trash"></i></button></div></td></tr>';
+            }).join('');
+        }
+
+        function updateStats() {
+            const inventory = getInventory();
+            const today = new Date(); today.setHours(0, 0, 0, 0);
+            let lowStock = 0, expiring = 0;
+            const alertItems = [];
+            inventory.forEach(item => {
+                if (item.quantity <= item.threshold) { lowStock++; alertItems.push({ text: item.name + ' (low)', type: 'low' }); }
+                if (item.expiration) {
+                    const expDate = new Date(item.expiration); expDate.setHours(0, 0, 0, 0);
+                    const daysUntilExp = Math.ceil((expDate - today) / (1000 * 60 * 60 * 24));
+                    if (daysUntilExp < 0) { expiring++; alertItems.push({ text: item.name + ' (expired)', type: 'expiring' }); }
+                    else if (daysUntilExp <= 30) { expiring++; alertItems.push({ text: item.name + ' (' + daysUntilExp + 'd)', type: 'expiring' }); }
+                }
+            });
+            document.getElementById('totalItems').textContent = inventory.length;
+            document.getElementById('lowStockCount').textContent = lowStock;
+            document.getElementById('expiringCount').textContent = expiring;
+            const alertsBanner = document.getElementById('alertsBanner');
+            const alertItemsContainer = document.getElementById('alertItems');
+            if (alertItems.length > 0) { alertsBanner.classList.add('active'); alertItemsContainer.innerHTML = alertItems.slice(0, 10).map(a => '<span class="alert-tag ' + a.type + '">' + a.text + '</span>').join(''); }
+            else { alertsBanner.classList.remove('active'); }
+        }
+
+        function openModal(item = null) {
+            const modal = document.getElementById('itemModal');
+            const title = document.getElementById('modalTitle');
+            const form = document.getElementById('itemForm');
+            form.reset();
+            if (item) {
+                title.textContent = 'Edit Item';
+                document.getElementById('itemId').value = item.id;
+                document.getElementById('itemName').value = item.name;
+                document.getElementById('itemCategory').value = item.category;
+                document.getElementById('itemBarcode').value = item.barcode;
+                document.getElementById('itemQuantity').value = item.quantity;
+                document.getElementById('itemThreshold').value = item.threshold;
+                document.getElementById('itemLocation').value = item.location;
+                document.getElementById('itemExpiration').value = item.expiration || '';
+                document.getElementById('itemNotes').value = item.notes || '';
+            } else {
+                title.textContent = 'Add New Item';
+                document.getElementById('itemId').value = '';
+                document.getElementById('itemBarcode').value = generateBarcode();
+                document.getElementById('itemThreshold').value = 10;
+            }
+            modal.classList.add('active');
+        }
+
+        function closeModal() { document.getElementById('itemModal').classList.remove('active'); }
+
+        function saveItem() {
+            const id = document.getElementById('itemId').value;
+            const item = {
+                id: id || generateId(),
+                name: document.getElementById('itemName').value,
+                category: document.getElementById('itemCategory').value,
+                barcode: document.getElementById('itemBarcode').value || generateBarcode(),
+                quantity: parseInt(document.getElementById('itemQuantity').value) || 0,
+                threshold: parseInt(document.getElementById('itemThreshold').value) || 10,
+                location: document.getElementById('itemLocation').value,
+                expiration: document.getElementById('itemExpiration').value,
+                notes: document.getElementById('itemNotes').value,
+                createdAt: id ? getInventory().find(i => i.id === id)?.createdAt : new Date().toISOString()
+            };
+
+            if (!item.name || !item.category || !item.location) { showToast('Please fill in required fields', 'error'); return; }
+
+            const inventory = getInventory();
+            if (id) {
+                const index = inventory.findIndex(i => i.id === id);
+                inventory[index] = item;
+                addAuditEntry('edit', item.name, 'Updated quantity to ' + item.quantity);
+            } else {
+                inventory.push(item);
+                addAuditEntry('add', item.name, 'Added ' + item.quantity + ' units');
+            }
+            saveInventory(inventory);
+            renderInventory();
+            updateStats();
+            closeModal();
+            showToast(id ? 'Item updated!' : 'Item added!', 'success');
+        }
+
+        function editItem(id) { const item = getInventory().find(i => i.id === id); if (item) openModal(item); }
+
+        function deleteItem(id) {
+            if (!confirm('Are you sure you want to delete this item?')) return;
+            const inventory = getInventory();
+            const item = inventory.find(i => i.id === id);
+            const filtered = inventory.filter(i => i.id !== id);
+            saveInventory(filtered);
+            addAuditEntry('delete', item.name, 'Deleted item');
+            renderInventory();
+            updateStats();
+            showToast('Item deleted', 'success');
+        }
+
+        function openScanner() { document.getElementById('scannerSection').classList.add('active'); document.getElementById('barcodeInput').focus(); }
+        function closeScanner() { document.getElementById('scannerSection').classList.remove('active'); stopCamera(); }
+
+        function handleBarcode(e) { if (e.key === 'Enter') { const barcode = e.target.value; if (barcode) lookupBarcode(barcode); } }
+
+        function lookupBarcode(barcode) {
+            const inventory = getInventory();
+            const item = inventory.find(i => i.barcode === barcode);
+            if (item) { showToast('Found: ' + item.name + ' (Qty: ' + item.quantity + ')', 'success'); openModal(item); }
+            else { showToast('New barcode - add as new item?', 'warning'); openModal(); document.getElementById('itemBarcode').value = barcode; }
+            document.getElementById('barcodeInput').value = '';
+        }
+
+        async function toggleCamera() {
+            const video = document.getElementById('cameraPreview');
+            if (video.style.display === 'block') { stopCamera(); return; }
+            try {
+                if (!codeReader) codeReader = new ZXing.BrowserMultiFormatReader();
+                video.style.display = 'block';
+                const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+                video.srcObject = stream;
+                codeReader.decodeFromVideoDevice(null, video, (result, err) => { if (result) { lookupBarcode(result.getText()); stopCamera(); } });
+            } catch (err) { showToast('Camera error: ' + err.message, 'error'); video.style.display = 'none'; }
+        }
+
+        function stopCamera() { const video = document.getElementById('cameraPreview'); if (video.srcObject) { video.srcObject.getTracks().forEach(t => t.stop()); } video.style.display = 'none'; }
+
+        function showAuditLog() {
+            const log = document.getElementById('auditLog');
+            const list = document.getElementById('auditList');
+            const audit = getAuditLog();
+            list.innerHTML = audit.length ? audit.map(a => '<div class="audit-item"><span class="audit-action ' + a.action + '">' + a.action.toUpperCase() + '</span><span>' + a.itemName + '            const audit = getAuditLog();
+            if (audit.length === 0) { list.innerHTML = '<div class="audit-item"><span style="color:var(--text-muted)">No audit entries yet</span></div>'; }
+            else { list.innerHTML = audit.map(a => '<div class="audit-item"><span class="audit-action ' + a.action + '">' + a.action.toUpperCase() + '</span><span>' + a.itemName + '</span>' + (a.details ? '<small style="color:var(--text-muted)">' + a.details + '</small>' : '') + '<span class="audit-time">' + new Date(a.timestamp).toLocaleString() + '</span></div>').join(''); }
+            log.style.display = log.style.display === 'none' ? 'block' : 'none';
+        }
+
+        function exportCSV() {
+            const inventory = getInventory();
+            const headers = ['Name', 'Category', 'Barcode', 'Quantity', 'Threshold', 'Location', 'Expiration', 'Notes', 'Created'];
+            const rows = inventory.map(item => [item.name, item.category, item.barcode, item.quantity, item.threshold, item.location, item.expiration, item.notes, item.createdAt]);
+            const csv = [headers, ...rows].map(row => row.map(cell => '"' + (cell || '') + '"').join(',')).join('\n');
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'clinic-inventory-' + new Date().toISOString().split('T')[0] + '.csv';
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Exported to CSV!', 'success');
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = 'toast ' + type;
+            toast.innerHTML = '<i class="fas fa-' + (type === 'success' ? 'check-circle' : type === 'error' ? 'exclamation-circle' : 'exclamation-triangle') + '"></i><span>' + message + '</span>';
+            container.appendChild(toast);
+            setTimeout(() => toast.remove(), 4000);
+        }
+    </script>
+</body>
+</html>
